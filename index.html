@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Green API Demo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <style>
+    :root{
+      --green:#1dbf73;
+      --green-dark:#15965a;
+      --bg:#f7faf9;
+      --border:#e2e8e4;
+      --text:#1f2d2b;
+      --muted:#6b7d79;
+      --red:#e5484d;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji", "Segoe UI Symbol";
+      color:var(--text);
+      background:var(--bg);
+      line-height:1.45;
+    }
+    header{
+      background:#ffffff;
+      border-bottom:1px solid var(--border);
+      padding:16px 20px;
+    }
+    header h1{
+      margin:0;
+      font-size:20px;
+      font-weight:600;
+      color:var(--text);
+    }
+    .container{
+      display:grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap:24px;
+      padding:24px 20px 40px;
+      max-width:1100px;
+      margin:0 auto;
+    }
+    @media (max-width: 900px){
+      .container{ grid-template-columns: 1fr; }
+    }
+    .panel{
+      background:#ffffff;
+      border:1px solid var(--border);
+      border-radius:12px;
+      padding:20px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+    .left .section-title{
+      margin:0 0 8px;
+      font-size:16px;
+      font-weight:600;
+      color:var(--text);
+    }
+    .fieldset{
+      border:none;
+      padding:0;
+      margin:0 0 20px;
+    }
+    .fieldset + .fieldset{
+      margin-top:16px;
+    }
+    .fieldset[disabled]{
+      opacity:0.6;
+      filter:grayscale(10%);
+      pointer-events:none;
+    }
+    .group{
+      display:grid;
+      grid-template-columns:1fr;
+      gap:0;
+    }
+    @media (max-width: 640px){
+      .group{ grid-template-columns:1fr; }
+    }
+    .form-control{
+      display:flex;
+      flex-direction:column;
+      margin-bottom:12px;
+    }
+    .group .form-control{
+      margin-bottom:0;
+    }
+    label{
+      font-size:12px;
+      color:var(--muted);
+      margin-bottom:6px;
+    }
+    input[type="text"],
+    input[type="password"],
+    input[type="tel"],
+    input[type="url"],
+    textarea{
+      appearance:none;
+      width:100%;
+      border:1px solid var(--border);
+      border-radius:10px;
+      padding:10px 12px;
+      font-size:14px;
+      background:#fff;
+      color:var(--text);
+      outline:none;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    textarea{
+      resize:vertical;
+      min-height:240px;
+    }
+    /* Shrink message field to half height and allow scroll when needed */
+    #message{
+      min-height:120px;
+      overflow:auto;
+    }
+    input:focus,
+    textarea:focus{
+      border-color: var(--green);
+      box-shadow: 0 0 0 3px rgba(29,191,115,0.15);
+    }
+    .invalid{
+      border-color: var(--red) !important;
+      box-shadow: 0 0 0 3px rgba(229,72,77,0.12);
+    }
+    .error-message{
+      margin-top:6px;
+      color:var(--red);
+      font-size:12px;
+      min-height: 16px;
+    }
+    .help{
+      margin-top:6px;
+      color:var(--muted);
+      font-size:12px;
+    }
+    .row-actions{
+      display:flex;
+      flex-direction: column;
+      gap:12px;
+      margin-top:4px;
+    }
+    /* Make getSettings and getStateInstance buttons the same width */
+    #accountActions .row-actions button{
+      width: 100%;
+    }
+    button{
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size:14px;
+      background: var(--green);
+      color:#fff;
+      cursor:pointer;
+      transition: background .15s ease, transform .02s ease;
+    }
+    button.secondary{
+      background:#f0f4f3;
+      color:#1f2d2b;
+      border:1px solid var(--border);
+    }
+    button:hover{
+      background: var(--green-dark);
+    }
+    button.secondary:hover{
+      background:#e7edeb;
+    }
+    button:active{ transform: translateY(1px); }
+    button[disabled]{ opacity:.65; cursor:not-allowed; }
+    .spacer{ height: 8px; }
+    .spacer-lg{ height: 16px; }
+
+    .right h2{
+      margin:0 0 10px;
+      font-size:16px;
+      font-weight:600;
+    }
+    #flash{
+      min-height: 24px;
+      margin: 8px 0 10px;
+      font-size: 13px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      display:none;
+    }
+    #flash.show{ display:block; }
+    #flash.success{
+      background: #e9f8f1;
+      color: #0b6b3a;
+      border:1px solid #cdeede;
+    }
+    #flash.error{
+      background:#fdeeee;
+      color:#7a1113;
+      border:1px solid #f5d0d0;
+    }
+    .badge{
+      display:inline-block;
+      padding:2px 8px;
+      font-size:12px;
+      border-radius:999px;
+      background:#eef7f2;
+      color:#0b6b3a;
+      border:1px solid #cdeede;
+      margin-left:6px;
+      vertical-align:middle;
+    }
+    .muted{ color:var(--muted); }
+    .footer-note{
+      font-size:12px;
+      color:var(--muted);
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Green API Demo</h1>
+  </header>
+
+  <main class="container">
+    <section class="left panel" id="left">
+      <fieldset class="fieldset" id="credentials">
+        <p class="section-title">Credentials</p>
+        <div class="group">
+          <div class="form-control">
+            <label for="idInstance">idInstance</label>
+            <input id="idInstance" name="idInstance" type="text" autocomplete="off" required>
+            <small class="error-message" data-for="idInstance"></small>
+          </div>
+          <div class="form-control">
+            <label for="apiTokenInstance">ApiTokenInstance</label>
+            <input id="apiTokenInstance" name="apiTokenInstance" type="password" required>
+            <small class="error-message" data-for="apiTokenInstance"></small>
+          </div>
+        </div>
+        <p class="help">Fill credentials to unlock actions below.</p>
+      </fieldset>
+
+      <div class="spacer-lg"></div>
+
+      <fieldset class="fieldset" id="accountActions" disabled>
+        <p class="section-title">Account</p>
+        <div class="row-actions">
+          <form id="formGetSettings"
+                hx-post="/api/getSettings"
+                hx-include="#idInstance, #apiTokenInstance"
+                hx-encoding="json"
+                hx-swap="none">
+            <button type="submit" id="btnGetSettings">getSettings</button>
+          </form>
+
+          <form id="formGetStateInstance"
+                hx-post="/api/getStateInstance"
+                hx-include="#idInstance, #apiTokenInstance"
+                hx-encoding="json"
+                hx-swap="none">
+            <button type="submit" id="btnGetStateInstance">getStateInstance</button>
+          </form>
+        </div>
+      </fieldset>
+
+      <div class="spacer-lg"></div>
+
+      <fieldset class="fieldset" id="sendMessageSection" disabled>
+        <p class="section-title">Send Message</p>
+        <div class="group">
+          <div class="form-control">
+            <label for="msgPhone">Phone (E.164)</label>
+            <input id="msgPhone" name="phone" type="tel" inputmode="tel" placeholder="+1234567890" required pattern="^\+?[1-9]\d{6,14}$">
+            <small class="error-message" data-for="msgPhone"></small>
+          </div>
+          <div class="form-control">
+            <label for="message">Message <span class="muted">(max 4096)</span></label>
+            <textarea id="message" name="message" maxlength="4096" placeholder="Type your message..."></textarea>
+            <div class="help"><span id="messageCounter">4096</span> characters remaining</div>
+            <small class="error-message" data-for="message"></small>
+          </div>
+        </div>
+        <form id="formSendMessage"
+              hx-post="/api/sendMessage"
+              hx-include="#idInstance, #apiTokenInstance, #msgPhone, #message"
+              hx-encoding="json"
+              hx-swap="none">
+          <div class="row-actions">
+            <button type="submit" id="btnSendMessage">Send Message</button>
+          </div>
+        </form>
+      </fieldset>
+
+      <div class="spacer-lg"></div>
+
+      <fieldset class="fieldset" id="sendFileSection" disabled>
+        <p class="section-title">Send File by URL</p>
+        <div class="group">
+          <div class="form-control">
+            <label for="filePhone">Phone (E.164)</label>
+            <input id="filePhone" name="phone" type="tel" inputmode="tel" placeholder="+1234567890" required pattern="^\+?[1-9]\d{6,14}$">
+            <small class="error-message" data-for="filePhone"></small>
+          </div>
+          <div class="form-control">
+            <label for="fileUrl">File URL (http/https)</label>
+            <input id="fileUrl" name="url" type="url" placeholder="https://example.com/file.pdf" required>
+            <small class="error-message" data-for="fileUrl"></small>
+          </div>
+        </div>
+        <form id="formSendFileByUrl"
+              hx-post="/api/sendFileByUrl"
+              hx-include="#idInstance, #apiTokenInstance, #filePhone, #fileUrl"
+              hx-encoding="json"
+              hx-swap="none">
+          <div class="row-actions">
+            <button type="submit" id="btnSendFileByUrl">Send File by URL</button>
+          </div>
+        </form>
+      </fieldset>
+
+    </section>
+
+    <section class="right panel">
+      <h2>Ответ:</h2>
+      <div id="flash" role="status" aria-live="polite"></div>
+      <textarea id="response" readonly placeholder="Responses from API will appear here as raw or pretty-printed JSON."></textarea>
+    </section>
+  </main>
+
+  <script>
+    (function(){
+      const idInstance = document.getElementById('idInstance');
+      const apiTokenInstance = document.getElementById('apiTokenInstance');
+
+      const accountActions = document.getElementById('accountActions');
+      const sendMessageSection = document.getElementById('sendMessageSection');
+      const sendFileSection = document.getElementById('sendFileSection');
+
+      const responseArea = document.getElementById('response');
+      const flash = document.getElementById('flash');
+
+      const msgPhone = document.getElementById('msgPhone');
+      const message = document.getElementById('message');
+      const messageCounter = document.getElementById('messageCounter');
+
+      const filePhone = document.getElementById('filePhone');
+      const fileUrl = document.getElementById('fileUrl');
+
+      function setFlash(type, text){
+        if(!text){
+          flash.className = '';
+          flash.textContent = '';
+          flash.classList.remove('show');
+          return;
+        }
+        flash.className = ''; // reset
+        flash.classList.add('show');
+        flash.classList.add(type === 'success' ? 'success' : 'error');
+        flash.textContent = text;
+      }
+      function clearFlash(){ setFlash('', ''); }
+
+      function findErrorNode(input){
+        const container = input.closest('.form-control');
+        if(!container) return null;
+        let node = container.querySelector('.error-message');
+        if(!node){
+          node = document.createElement('small');
+          node.className = 'error-message';
+          container.appendChild(node);
+        }
+        return node;
+      }
+      function setFieldError(input, message){
+        input.classList.add('invalid');
+        const node = findErrorNode(input);
+        if(node) node.textContent = message || 'Invalid value';
+      }
+      function clearFieldError(input){
+        input.classList.remove('invalid');
+        const node = findErrorNode(input);
+        if(node) node.textContent = '';
+      }
+
+      function isE164(value){
+        return /^\+?[1-9]\d{6,14}$/.test(value.trim());
+      }
+      function isHttpUrl(value){
+        try{
+          const u = new URL(value.trim());
+          return u.protocol === 'http:' || u.protocol === 'https:';
+        }catch{ return false; }
+      }
+
+      function updateAuthState(){
+        const ready = idInstance.value.trim().length > 0 && apiTokenInstance.value.trim().length > 0;
+        [accountActions, sendMessageSection, sendFileSection].forEach(fs => fs.disabled = !ready);
+      }
+
+      function updateMessageCounter(){
+        const remaining = 4096 - (message.value?.length || 0);
+        messageCounter.textContent = String(remaining);
+      }
+
+      // Validation hooks
+      document.getElementById('formSendMessage').addEventListener('submit', function(ev){
+        let ok = true;
+        clearFlash();
+        clearFieldError(msgPhone);
+        clearFieldError(message);
+
+        const phoneVal = msgPhone.value.trim();
+        const msgVal = message.value || '';
+
+        if(!isE164(phoneVal)){
+          ok = false;
+          setFieldError(msgPhone, 'Enter a valid phone in E.164 format, e.g. +1234567890');
+        }
+        if(msgVal.length === 0){
+          ok = false;
+          setFieldError(message, 'Message cannot be empty');
+        }else if(msgVal.length > 4096){
+          ok = false;
+          setFieldError(message, 'Message exceeds 4096 characters');
+        }
+
+        if(!ok) ev.preventDefault();
+      });
+
+      document.getElementById('formSendFileByUrl').addEventListener('submit', function(ev){
+        let ok = true;
+        clearFlash();
+        clearFieldError(filePhone);
+        clearFieldError(fileUrl);
+
+        const phoneVal = filePhone.value.trim();
+        const urlVal = fileUrl.value.trim();
+
+        if(!isE164(phoneVal)){
+          ok = false;
+          setFieldError(filePhone, 'Enter a valid phone in E.164 format, e.g. +1234567890');
+        }
+        if(urlVal.length === 0 || !isHttpUrl(urlVal)){
+          ok = false;
+          setFieldError(fileUrl, 'Enter a valid http(s) URL');
+        }
+
+        if(!ok) ev.preventDefault();
+      });
+
+      // Live cleanup and counters
+      [idInstance, apiTokenInstance, msgPhone, message, filePhone, fileUrl].forEach(inp=>{
+        if(!inp) return;
+        inp.addEventListener('input', function(){
+          // Do NOT clear the response area per requirement
+          clearFlash();
+          clearFieldError(inp);
+          if(inp === message) updateMessageCounter();
+          if(inp === idInstance || inp === apiTokenInstance) updateAuthState();
+        });
+        // Also clear error on blur if corrected
+        inp.addEventListener('blur', function(){
+          // Re-validate lightly to remove errors if valid
+          if(inp === msgPhone || inp === filePhone){
+            if(isE164(inp.value.trim())) clearFieldError(inp);
+          }
+          if(inp === fileUrl){
+            if(isHttpUrl(inp.value.trim())) clearFieldError(inp);
+          }
+        });
+      });
+      updateAuthState();
+      updateMessageCounter();
+
+      // htmx integration: loading states and response handling
+      document.body.addEventListener('htmx:beforeRequest', function(ev){
+        const elt = ev.target; // the element that triggered
+        if(elt && elt.tagName === 'FORM'){
+          const btn = elt.querySelector('button[type="submit"]');
+          if(btn){
+            btn.dataset.prevText = btn.textContent;
+            btn.textContent = 'Loading…';
+            btn.disabled = true;
+          }
+        }
+        clearFlash(); // Only clear feedback messages, not the response content
+      });
+
+      document.body.addEventListener('htmx:afterRequest', function(ev){
+        try{
+          const xhr = ev.detail.xhr;
+          const status = xhr.status;
+          const text = xhr.responseText || '';
+          // Pretty print JSON if possible
+          let out = text;
+          try{
+            const parsed = JSON.parse(text);
+            out = JSON.stringify(parsed, null, 2);
+          }catch(e){ /* leave as text */ }
+          responseArea.value = out;
+
+          if(status >= 200 && status < 300){
+            setFlash('success', 'Success');
+          }else{
+            setFlash('error', `Error ${status}`);
+          }
+        }catch(e){
+          setFlash('error', 'Unexpected error processing response');
+        }finally{
+          // restore button
+          const elt = ev.target;
+          if(elt && elt.tagName === 'FORM'){
+            const btn = elt.querySelector('button[type="submit"]');
+            if(btn){
+              btn.textContent = btn.dataset.prevText || 'Submit';
+              btn.disabled = false;
+            }
+          }
+        }
+      });
+
+      document.body.addEventListener('htmx:responseError', function(ev){
+        setFlash('error', 'Network or server error');
+      });
+    })();
+  </script>
+</body>
+</html>
