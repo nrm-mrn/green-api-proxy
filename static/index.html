@@ -5,6 +5,7 @@
   <title>Green API Demo</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <script src="https://unpkg.com/htmx.org/dist/ext/json-enc.js"></script>
   <style>
     :root{
       --green:#1dbf73;
@@ -248,7 +249,7 @@
           <form id="formGetSettings"
                 hx-post="/api/getSettings"
                 hx-include="#idInstance, #apiTokenInstance"
-                hx-encoding="json"
+                hx-ext="json-enc"
                 hx-swap="none">
             <button type="submit" id="btnGetSettings">getSettings</button>
           </form>
@@ -256,7 +257,7 @@
           <form id="formGetStateInstance"
                 hx-post="/api/getStateInstance"
                 hx-include="#idInstance, #apiTokenInstance"
-                hx-encoding="json"
+                hx-ext="json-enc"
                 hx-swap="none">
             <button type="submit" id="btnGetStateInstance">getStateInstance</button>
           </form>
@@ -283,7 +284,7 @@
         <form id="formSendMessage"
               hx-post="/api/sendMessage"
               hx-include="#idInstance, #apiTokenInstance, #msgPhone, #message"
-              hx-encoding="json"
+              hx-ext="json-enc"
               hx-swap="none">
           <div class="row-actions">
             <button type="submit" id="btnSendMessage">Send Message</button>
@@ -310,7 +311,7 @@
         <form id="formSendFileByUrl"
               hx-post="/api/sendFileByUrl"
               hx-include="#idInstance, #apiTokenInstance, #filePhone, #fileUrl"
-              hx-encoding="json"
+              hx-ext="json-enc"
               hx-swap="none">
           <div class="row-actions">
             <button type="submit" id="btnSendFileByUrl">Send File by URL</button>
@@ -386,10 +387,32 @@
         return /^\+?[1-9]\d{6,14}$/.test(value.trim());
       }
       function isHttpUrl(value){
+        const s = value.trim();
+        if(s.length === 0) return false;
+        // Disallow spaces and special characters: ~$€%#£?! and percent-encoding (%)
+        if(/[ \t~$€%#£?!%]/.test(s)) return false;
+        let u;
         try{
-          const u = new URL(value.trim());
-          return u.protocol === 'http:' || u.protocol === 'https:';
-        }catch{ return false; }
+          u = new URL(s);
+        }catch{
+          return false;
+        }
+        if(u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+
+        const pathname = u.pathname || '';
+        if(!pathname || pathname.endsWith('/')) return false;
+
+        const base = pathname.split('/').pop();
+        if(!/^[A-Za-z0-9._-]+$/.test(base)) return false;
+
+        const dot = base.lastIndexOf('.');
+        // If extension is present and it's html/htm, consider invalid (not a direct file)
+        if(dot > 0 && dot < base.length - 1){
+          const ext = base.slice(dot + 1).toLowerCase();
+          if(ext === 'html' || ext === 'htm') return false;
+        }
+
+        return true;
       }
 
       function updateAuthState(){
@@ -442,7 +465,7 @@
         }
         if(urlVal.length === 0 || !isHttpUrl(urlVal)){
           ok = false;
-          setFieldError(fileUrl, 'Enter a valid http(s) URL');
+          setFieldError(fileUrl, 'Provide direct http(s) link to a file (no spaces or special symbols; not an HTML page)');
         }
 
         if(!ok) ev.preventDefault();
@@ -452,13 +475,12 @@
       [idInstance, apiTokenInstance, msgPhone, message, filePhone, fileUrl].forEach(inp=>{
         if(!inp) return;
         inp.addEventListener('input', function(){
-          // Do NOT clear the response area per requirement
           clearFlash();
           clearFieldError(inp);
           if(inp === message) updateMessageCounter();
           if(inp === idInstance || inp === apiTokenInstance) updateAuthState();
         });
-        // Also clear error on blur if corrected
+        // clear error on blur if corrected
         inp.addEventListener('blur', function(){
           // Re-validate lightly to remove errors if valid
           if(inp === msgPhone || inp === filePhone){
@@ -489,20 +511,46 @@
       document.body.addEventListener('htmx:afterRequest', function(ev){
         try{
           const xhr = ev.detail.xhr;
-          const status = xhr.status;
           const text = xhr.responseText || '';
-          // Pretty print JSON if possible
           let out = text;
+          let parsed;
+
           try{
-            const parsed = JSON.parse(text);
-            out = JSON.stringify(parsed, null, 2);
-          }catch(e){ /* leave as text */ }
+            parsed = JSON.parse(text);
+            if (parsed && typeof parsed === 'object') {
+              const data = parsed.data;
+              if (data && typeof data === 'object') {
+                if ('body' in data) {
+                  const bodyVal = data.body;
+                  out = typeof bodyVal === 'string' ? bodyVal : JSON.stringify(bodyVal, null, 2);
+                } else {
+                  out = JSON.stringify(data, null, 2);
+                }
+              } else if ('error' in parsed) {
+                out = typeof parsed.error === 'string' ? parsed.error : JSON.stringify(parsed.error, null, 2);
+              } else {
+                out = JSON.stringify(parsed, null, 2);
+              }
+            }
+          }catch(e){
+            // leave as text if not JSON
+          }
           responseArea.value = out;
 
-          if(status >= 200 && status < 300){
+          let code = xhr.status;
+          try{
+            if (parsed && parsed.data && typeof parsed.data.status_code === 'number') {
+              code = parsed.data.status_code;
+            }
+          }catch(_) {}
+          if(code >= 200 && code < 300){
             setFlash('success', 'Success');
           }else{
-            setFlash('error', `Error ${status}`);
+            let msg = `Error ${code}`;
+            if (parsed && parsed.error) {
+              msg += typeof parsed.error === 'string' ? `: ${parsed.error}` : '';
+            }
+            setFlash('error', msg);
           }
         }catch(e){
           setFlash('error', 'Unexpected error processing response');
